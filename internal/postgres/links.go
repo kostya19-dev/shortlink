@@ -1,0 +1,79 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/kostya19-dev/shortlink/internal/link"
+)
+
+func (s *Store) Create(ctx context.Context, code string, input link.Input) (link.Link, error) {
+	var item link.Link
+	err := s.pool.QueryRow(ctx, `
+        INSERT INTO links (code, url, expires_at)
+        SELECT $1, $2, $3::timestamptz
+        WHERE $3::timestamptz IS NULL OR $3::timestamptz > statement_timestamp()
+        RETURNING code, url, created_at, expires_at`, code, input.URL, input.ExpiresAt).
+		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "links_pkey" {
+		return link.Link{}, link.ErrCodeTaken
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return link.Link{}, fmt.Errorf("%w: expires_at must be in the future", link.ErrInvalid)
+	}
+	return item, err
+}
+
+func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
+	rows, err := s.pool.Query(ctx, `
+        SELECT code, url, created_at, expires_at FROM links
+        ORDER BY created_at DESC, code DESC LIMIT $1 OFFSET $2`, page.Limit, page.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]link.Link, 0, page.Limit)
+	for rows.Next() {
+		var item link.Link
+		if err := rows.Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (s *Store) Resolve(ctx context.Context, code string, count bool) (string, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(context.Background())
+	var target string
+	var expired bool
+	err = tx.QueryRow(ctx, `
+        SELECT url, expires_at IS NOT NULL AND expires_at <= now()
+        FROM links WHERE code = $1`, code).Scan(&target, &expired)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", link.ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	if expired {
+		return "", link.ErrExpired
+	}
+	if count {
+		if _, err = tx.Exec(ctx, "INSERT INTO clicks (link_code) VALUES ($1)", code); err != nil {
+			return "", err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return target, nil
+}
