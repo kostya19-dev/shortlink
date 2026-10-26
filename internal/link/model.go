@@ -8,12 +8,14 @@ import (
 var (
 	ErrInvalid        = errors.New("invalid input")
 	ErrNotFound       = errors.New("link not found")
+	ErrDisabled       = errors.New("link is disabled")
 	ErrExpired        = errors.New("link has expired")
 	ErrCodeTaken      = errors.New("code already exists")
 	ErrCodeGeneration = errors.New("could not generate a unique code")
 )
 
 type Link struct {
+	Enabled   bool       `json:"enabled"`
 	Code      string     `json:"code"`
 	URL       string     `json:"url"`
 	ShortURL  string     `json:"short_url"`

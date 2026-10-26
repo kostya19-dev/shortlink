@@ -16,8 +16,8 @@ func (s *Store) Create(ctx context.Context, code string, input link.Input) (link
         INSERT INTO links (code, url, expires_at)
         SELECT $1, $2, $3::timestamptz
         WHERE $3::timestamptz IS NULL OR $3::timestamptz > statement_timestamp()
-        RETURNING code, url, created_at, expires_at`, code, input.URL, input.ExpiresAt).
-		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt)
+        RETURNING code, url, created_at, expires_at, enabled`, code, input.URL, input.ExpiresAt).
+		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "links_pkey" {
 		return link.Link{}, link.ErrCodeTaken
@@ -30,7 +30,7 @@ func (s *Store) Create(ctx context.Context, code string, input link.Input) (link
 
 func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
 	rows, err := s.pool.Query(ctx, `
-        SELECT code, url, created_at, expires_at FROM links
+        SELECT code, url, created_at, expires_at, enabled FROM links
         ORDER BY created_at DESC, code DESC LIMIT $1 OFFSET $2`, page.Limit, page.Offset)
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
 	items := make([]link.Link, 0, page.Limit)
 	for rows.Next() {
 		var item link.Link
-		if err := rows.Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt); err != nil {
+		if err := rows.Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -54,15 +54,18 @@ func (s *Store) Resolve(ctx context.Context, code string, count bool) (string, e
 	}
 	defer tx.Rollback(context.Background())
 	var target string
-	var expired bool
+	var expired, enabled bool
 	err = tx.QueryRow(ctx, `
-        SELECT url, expires_at IS NOT NULL AND expires_at <= now()
-        FROM links WHERE code = $1`, code).Scan(&target, &expired)
+        SELECT url, expires_at IS NOT NULL AND expires_at <= clock_timestamp(), enabled
+        FROM links WHERE code = $1 FOR SHARE`, code).Scan(&target, &expired, &enabled)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", link.ErrNotFound
 	}
 	if err != nil {
 		return "", err
+	}
+	if !enabled {
+		return "", link.ErrDisabled
 	}
 	if expired {
 		return "", link.ErrExpired
@@ -76,4 +79,15 @@ func (s *Store) Resolve(ctx context.Context, code string, count bool) (string, e
 		return "", err
 	}
 	return target, nil
+}
+
+func (s *Store) SetEnabled(ctx context.Context, code string, enabled bool) (link.Link, error) {
+	var item link.Link
+	err := s.pool.QueryRow(ctx, `UPDATE links SET enabled=$2 WHERE code=$1
+ RETURNING code,url,created_at,expires_at,enabled`, code, enabled).
+		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return link.Link{}, link.ErrNotFound
+	}
+	return item, err
 }

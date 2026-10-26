@@ -33,6 +33,9 @@ type environment struct {
 }
 
 func setup(t *testing.T) environment {
+	return setupMigrations(t, "../../migrations")
+}
+func setupMigrations(t *testing.T, directory string) environment {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -69,7 +72,7 @@ func setup(t *testing.T) environment {
 	}
 	t.Cleanup(pool.Close)
 	store := postgres.New(pool)
-	if err := store.Migrate(ctx, "../../migrations"); err != nil {
+	if err := store.Migrate(ctx, directory); err != nil {
 		t.Fatal(err)
 	}
 	key := strings.Repeat("test-key", 4)

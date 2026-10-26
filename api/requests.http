@@ -1,0 +1,35 @@
+@base = http://localhost:8082
+@key = PASTE_API_KEY_FROM_LOCAL_ENV
+@code = PASTE_CODE_FROM_CREATE_RESPONSE
+
+### Создать ссылку: enabled=true по умолчанию
+POST {{base}}/api/v1/links
+Authorization: Bearer {{key}}
+Content-Type: application/json
+
+{"url":"https://example.com/articles/go"}
+
+### Отключить ссылку, сохранив историю переходов
+PATCH {{base}}/api/v1/links/{{code}}
+Authorization: Bearer {{key}}
+Content-Type: application/json
+
+{"enabled":false}
+
+### Отключённая ссылка вернёт 410; счётчик переходов не увеличится
+GET {{base}}/{{code}}
+
+### Статистика доступна и после отключения
+GET {{base}}/api/v1/links/{{code}}/stats
+Authorization: Bearer {{key}}
+
+### Повторно включить. Срок expires_at не продлевается
+PATCH {{base}}/api/v1/links/{{code}}
+Authorization: Bearer {{key}}
+Content-Type: application/json
+
+{"enabled":true}
+
+### Посмотреть состояние ссылок
+GET {{base}}/api/v1/links
+Authorization: Bearer {{key}}

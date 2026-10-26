@@ -24,6 +24,7 @@ func New(service *link.Service, healthChecker HealthChecker, apiKey string, logg
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", api.health)
 	mux.HandleFunc("POST /api/v1/links", api.authorize(api.create))
+	mux.HandleFunc("PATCH /api/v1/links/{code}", api.authorize(api.setEnabled))
 	mux.HandleFunc("GET /api/v1/links", api.authorize(api.list))
 	mux.HandleFunc("GET /api/v1/links/{code}/stats", api.authorize(api.stats))
 	mux.HandleFunc("GET /{code}", api.redirect)

@@ -52,6 +52,8 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, "validation_error", err.Error())
 	case errors.Is(err, link.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
+	case errors.Is(err, link.ErrDisabled):
+		writeError(w, http.StatusGone, "disabled", err.Error())
 	case errors.Is(err, link.ErrExpired):
 		writeError(w, http.StatusGone, "expired", err.Error())
 	case errors.Is(err, link.ErrCodeGeneration), errors.Is(err, context.DeadlineExceeded):

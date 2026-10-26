@@ -14,6 +14,7 @@ import (
 )
 
 type Repository interface {
+	SetEnabled(context.Context, string, bool) (Link, error)
 	Create(context.Context, string, Input) (Link, error)
 	List(context.Context, Page) ([]Link, error)
 	Resolve(context.Context, string, bool) (string, error)
@@ -143,4 +144,16 @@ func (s *Service) Stats(ctx context.Context, code string, period Period) (Stats,
 		stats.PeriodClicks += counts[date]
 	}
 	return stats, nil
+}
+
+func (s *Service) SetEnabled(ctx context.Context, code string, enabled bool) (Link, error) {
+	if !validCode(code) {
+		return Link{}, ErrNotFound
+	}
+	item, err := s.repo.SetEnabled(ctx, code, enabled)
+	if err != nil {
+		return Link{}, err
+	}
+	item.ShortURL = s.baseURL + "/" + item.Code
+	return item, nil
 }

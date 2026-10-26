@@ -81,3 +81,22 @@ func (a *API) stats(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, stats)
 }
+
+func (a *API) setEnabled(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if !readJSON(w, r, &input) {
+		return
+	}
+	if input.Enabled == nil {
+		a.fail(w, r, link.ErrInvalid)
+		return
+	}
+	item, err := a.service.SetEnabled(r.Context(), r.PathValue("code"), *input.Enabled)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
