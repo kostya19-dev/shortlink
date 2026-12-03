@@ -33,3 +33,23 @@ Content-Type: application/json
 ### Посмотреть состояние ссылок
 GET {{base}}/api/v1/links
 Authorization: Bearer {{key}}
+
+### Одна ссылка: настройки и число переходов (clicks)
+GET {{base}}/api/v1/links/{{code}}
+Authorization: Bearer {{key}}
+
+### Только отключённые ссылки
+GET {{base}}/api/v1/links?enabled=false
+Authorization: Bearer {{key}}
+
+### Статистика за период: дни и топ источников переходов (referrers)
+GET {{base}}/api/v1/links/{{code}}/stats?from=2026-12-01&until=2026-12-08
+Authorization: Bearer {{key}}
+
+### Та же статистика по дням в CSV
+GET {{base}}/api/v1/links/{{code}}/stats?format=csv
+Authorization: Bearer {{key}}
+
+### Удалить ссылку вместе с историей переходов
+DELETE {{base}}/api/v1/links/{{code}}
+Authorization: Bearer {{key}}
