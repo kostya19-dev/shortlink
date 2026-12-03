@@ -109,3 +109,11 @@ func (a *API) get(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, item)
 }
+
+func (a *API) delete(w http.ResponseWriter, r *http.Request) {
+	if err := a.service.Delete(r.Context(), r.PathValue("code")); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

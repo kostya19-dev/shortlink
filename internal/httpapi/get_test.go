@@ -24,3 +24,25 @@ func TestGetLink(t *testing.T) {
 	expect(t, e.request("GET", "/api/v1/links/doesnotexst", e.key, ""), 404, nil)
 	expect(t, e.request("GET", "/api/v1/links/bad", e.key, ""), 404, nil)
 }
+
+func TestDeleteLinkRemovesClicks(t *testing.T) {
+	e := setup(t)
+	item := e.create(t)
+	other := e.create(t)
+	expect(t, e.request("GET", "/"+item.Code, "", ""), 302, nil)
+	expect(t, e.request("GET", "/"+other.Code, "", ""), 302, nil)
+	path := "/api/v1/links/" + item.Code
+	expect(t, e.request("DELETE", path, "", ""), 401, nil)
+	expect(t, e.request("DELETE", path, e.key, ""), 204, nil)
+	expect(t, e.request("DELETE", path, e.key, ""), 404, nil)
+	expect(t, e.request("GET", "/"+item.Code, "", ""), 404, nil)
+	expect(t, e.request("GET", path+"/stats", e.key, ""), 404, nil)
+	var clicks int
+	if err := e.pool.QueryRow(t.Context(), "SELECT count(*) FROM clicks").Scan(&clicks); err != nil {
+		t.Fatal(err)
+	}
+	if clicks != 1 {
+		t.Fatalf("clicks left: %d", clicks)
+	}
+	expect(t, e.request("GET", "/"+other.Code, "", ""), 302, nil)
+}

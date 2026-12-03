@@ -26,6 +26,7 @@ func New(service *link.Service, healthChecker HealthChecker, apiKey string, logg
 	mux.HandleFunc("POST /api/v1/links", api.authorize(api.create))
 	mux.HandleFunc("GET /api/v1/links/{code}", api.authorize(api.get))
 	mux.HandleFunc("PATCH /api/v1/links/{code}", api.authorize(api.setEnabled))
+	mux.HandleFunc("DELETE /api/v1/links/{code}", api.authorize(api.delete))
 	mux.HandleFunc("GET /api/v1/links", api.authorize(api.list))
 	mux.HandleFunc("GET /api/v1/links/{code}/stats", api.authorize(api.stats))
 	mux.HandleFunc("GET /{code}", api.redirect)

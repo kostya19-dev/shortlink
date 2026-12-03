@@ -101,3 +101,14 @@ func (s *Store) Get(ctx context.Context, code string) (link.Link, error) {
 	}
 	return item, err
 }
+
+func (s *Store) Delete(ctx context.Context, code string) error {
+	result, err := s.pool.Exec(ctx, "DELETE FROM links WHERE code = $1", code)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return link.ErrNotFound
+	}
+	return nil
+}

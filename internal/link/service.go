@@ -17,6 +17,7 @@ type Repository interface {
 	SetEnabled(context.Context, string, bool) (Link, error)
 	Create(context.Context, string, Input) (Link, error)
 	Get(context.Context, string) (Link, error)
+	Delete(context.Context, string) error
 	List(context.Context, Page) ([]Link, error)
 	Resolve(context.Context, string, bool) (string, error)
 	Stats(context.Context, string, Period) (Stats, error)
@@ -169,4 +170,12 @@ func (s *Service) Get(ctx context.Context, code string) (Link, error) {
 	}
 	item.ShortURL = s.baseURL + "/" + item.Code
 	return item, nil
+}
+
+// Delete removes the link together with its click history.
+func (s *Service) Delete(ctx context.Context, code string) error {
+	if !validCode(code) {
+		return ErrNotFound
+	}
+	return s.repo.Delete(ctx, code)
 }
