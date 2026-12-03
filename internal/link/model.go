@@ -31,6 +31,8 @@ type Input struct {
 type Page struct {
 	Limit  int
 	Offset int
+	// Enabled limits the list to enabled or disabled links when set.
+	Enabled *bool
 }
 
 type Period struct {

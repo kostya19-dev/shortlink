@@ -31,7 +31,8 @@ func (s *Store) Create(ctx context.Context, code string, input link.Input) (link
 func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
 	rows, err := s.pool.Query(ctx, `
         SELECT code, url, created_at, expires_at, enabled FROM links
-        ORDER BY created_at DESC, code DESC LIMIT $1 OFFSET $2`, page.Limit, page.Offset)
+        WHERE $3::boolean IS NULL OR enabled = $3
+        ORDER BY created_at DESC, code DESC LIMIT $1 OFFSET $2`, page.Limit, page.Offset, page.Enabled)
 	if err != nil {
 		return nil, err
 	}

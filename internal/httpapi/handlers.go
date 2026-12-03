@@ -39,6 +39,14 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if raw := r.URL.Query().Get("enabled"); raw != "" {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_filter", "enabled must be true or false")
+			return
+		}
+		page.Enabled = &enabled
+	}
 	items, err := a.service.List(r.Context(), page)
 	if err != nil {
 		a.fail(w, r, err)

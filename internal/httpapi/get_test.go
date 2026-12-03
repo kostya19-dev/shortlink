@@ -46,3 +46,20 @@ func TestDeleteLinkRemovesClicks(t *testing.T) {
 	}
 	expect(t, e.request("GET", "/"+other.Code, "", ""), 302, nil)
 }
+
+func TestListFilterByEnabled(t *testing.T) {
+	e := setup(t)
+	disabled := e.create(t)
+	enabled := e.create(t)
+	expect(t, e.request("PATCH", "/api/v1/links/"+disabled.Code, e.key, `{"enabled":false}`), 200, nil)
+	for query, want := range map[string]string{"?enabled=true": enabled.Code, "?enabled=false": disabled.Code} {
+		var listed struct {
+			Items []link.Link `json:"items"`
+		}
+		expect(t, e.request("GET", "/api/v1/links"+query, e.key, ""), 200, &listed)
+		if len(listed.Items) != 1 || listed.Items[0].Code != want {
+			t.Fatalf("%s: %+v", query, listed.Items)
+		}
+	}
+	expect(t, e.request("GET", "/api/v1/links?enabled=maybe", e.key, ""), 400, nil)
+}
