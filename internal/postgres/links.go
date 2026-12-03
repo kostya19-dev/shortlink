@@ -91,3 +91,13 @@ func (s *Store) SetEnabled(ctx context.Context, code string, enabled bool) (link
 	}
 	return item, err
 }
+
+func (s *Store) Get(ctx context.Context, code string) (link.Link, error) {
+	var item link.Link
+	err := s.pool.QueryRow(ctx, "SELECT code, url, created_at, expires_at, enabled FROM links WHERE code = $1", code).
+		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return link.Link{}, link.ErrNotFound
+	}
+	return item, err
+}

@@ -100,3 +100,12 @@ func (a *API) setEnabled(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, item)
 }
+
+func (a *API) get(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Get(r.Context(), r.PathValue("code"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
