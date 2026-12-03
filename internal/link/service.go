@@ -18,6 +18,7 @@ type Repository interface {
 	Create(context.Context, string, Input) (Link, error)
 	Get(context.Context, string) (Link, error)
 	Delete(context.Context, string) error
+	DeleteExpired(context.Context, time.Time) (int64, error)
 	List(context.Context, Page) ([]Link, error)
 	Resolve(context.Context, string, *Click) (string, error)
 	Stats(context.Context, string, Period) (Stats, error)
@@ -199,4 +200,10 @@ func (s *Service) Delete(ctx context.Context, code string) error {
 		return ErrNotFound
 	}
 	return s.repo.Delete(ctx, code)
+}
+
+// PurgeExpired removes links that expired more than retention ago. Until then
+// expired links keep answering 410 and their statistics stay available.
+func (s *Service) PurgeExpired(ctx context.Context, retention time.Duration) (int64, error) {
+	return s.repo.DeleteExpired(ctx, time.Now().Add(-retention))
 }

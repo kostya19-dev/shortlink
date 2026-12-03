@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/kostya19-dev/shortlink/internal/link"
 )
@@ -102,4 +103,23 @@ func TestRequestIDHeader(t *testing.T) {
 	if response.Header().Get("X-Request-ID") != "proxy-trace-7" {
 		t.Fatalf("id=%q", response.Header().Get("X-Request-ID"))
 	}
+}
+
+func TestPurgeExpiredLinks(t *testing.T) {
+	e := setup(t)
+	if _, err := e.pool.Exec(t.Context(), `
+		INSERT INTO links (code, url, created_at, expires_at) VALUES
+		('old_expired', 'https://example.com/a', now() - interval '60 days', now() - interval '40 days'),
+		('new_expired', 'https://example.com/b', now() - interval '10 days', now() - interval '5 days')`); err != nil {
+		t.Fatal(err)
+	}
+	active := e.create(t)
+	service := link.New(e.store, "https://short.example")
+	removed, err := service.PurgeExpired(t.Context(), 30*24*time.Hour)
+	if err != nil || removed != 1 {
+		t.Fatalf("removed=%d err=%v", removed, err)
+	}
+	expect(t, e.request("GET", "/old_expired", "", ""), 404, nil)
+	expect(t, e.request("GET", "/new_expired", "", ""), 410, nil)
+	expect(t, e.request("GET", "/"+active.Code, "", ""), 302, nil)
 }

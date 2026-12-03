@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -114,4 +115,12 @@ func (s *Store) Delete(ctx context.Context, code string) error {
 		return link.ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
+	result, err := s.pool.Exec(ctx, "DELETE FROM links WHERE expires_at < $1", before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

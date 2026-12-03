@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -67,6 +68,11 @@ func run(logger *slog.Logger) error {
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
+	background, cancelBackground := context.WithCancel(ctx)
+	var jobs sync.WaitGroup
+	if cfg.ExpiredRetention > 0 {
+		jobs.Go(func() { purgeExpired(background, service, cfg.ExpiredRetention, logger) })
+	}
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("server started", "address", listener.Addr().String())
@@ -79,6 +85,8 @@ func run(logger *slog.Logger) error {
 		}
 	case <-ctx.Done():
 	}
+	cancelBackground()
+	jobs.Wait()
 	shutdown, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShutdown()
 	if shutdownErr := server.Shutdown(shutdown); shutdownErr != nil {
@@ -89,4 +97,22 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("server stopped")
 	return err
+}
+
+func purgeExpired(ctx context.Context, service *link.Service, retention time.Duration, logger *slog.Logger) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		removed, err := service.PurgeExpired(ctx, retention)
+		if err != nil && ctx.Err() == nil {
+			logger.Error("purge expired links", "error", err)
+		} else if removed > 0 {
+			logger.Info("expired links removed", "count", removed)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }

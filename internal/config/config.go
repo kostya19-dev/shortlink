@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kostya19-dev/shortlink/internal/link"
 )
@@ -17,6 +18,8 @@ type Config struct {
 	BaseURL       string
 	MigrationsDir string
 	DBMaxConns    int32
+	// ExpiredRetention enables removal of links expired longer ago; zero disables it.
+	ExpiredRetention time.Duration
 }
 
 func Load() (Config, error) {
@@ -41,6 +44,12 @@ func Load() (Config, error) {
 		return Config{}, errors.New("DB_MAX_CONNS must be between 1 and 100")
 	}
 	cfg.DBMaxConns = int32(maxConns)
+	if raw := os.Getenv("EXPIRED_RETENTION"); raw != "" {
+		cfg.ExpiredRetention, err = time.ParseDuration(raw)
+		if err != nil || cfg.ExpiredRetention < 0 {
+			return Config{}, errors.New("EXPIRED_RETENTION must be a non-negative duration, for example 720h")
+		}
+	}
 	parsed, _ := url.Parse(cfg.BaseURL)
 	if parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
 		return Config{}, errors.New("BASE_URL must not contain a path, query or fragment")

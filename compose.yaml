@@ -9,6 +9,7 @@ services:
       API_KEY: "${API_KEY:?Set API_KEY in .env}"
       BASE_URL: "${BASE_URL:-http://localhost:8082}"
       DB_MAX_CONNS: "${DB_MAX_CONNS:-16}"
+      EXPIRED_RETENTION: "${EXPIRED_RETENTION:-}"
     depends_on:
       db:
         condition: service_healthy
