@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/kostya19-dev/shortlink/internal/link"
@@ -15,6 +16,7 @@ type Config struct {
 	APIKey        string
 	BaseURL       string
 	MigrationsDir string
+	DBMaxConns    int32
 }
 
 func Load() (Config, error) {
@@ -34,6 +36,11 @@ func Load() (Config, error) {
 	if err := link.ValidateURL(cfg.BaseURL); err != nil {
 		return Config{}, errors.New("BASE_URL must be an absolute HTTP or HTTPS URL")
 	}
+	maxConns, err := strconv.ParseInt(value("DB_MAX_CONNS", "16"), 10, 32)
+	if err != nil || maxConns < 1 || maxConns > 100 {
+		return Config{}, errors.New("DB_MAX_CONNS must be between 1 and 100")
+	}
+	cfg.DBMaxConns = int32(maxConns)
 	parsed, _ := url.Parse(cfg.BaseURL)
 	if parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
 		return Config{}, errors.New("BASE_URL must not contain a path, query or fragment")

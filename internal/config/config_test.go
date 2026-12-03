@@ -12,7 +12,7 @@ func TestLoad(t *testing.T) {
 	t.Setenv("HTTP_ADDR", ":9090")
 	t.Setenv("MIGRATIONS_DIR", "migrations")
 	cfg, err := Load()
-	if err != nil || cfg.BaseURL != "https://short.example" || cfg.Address != ":9090" {
+	if err != nil || cfg.BaseURL != "https://short.example" || cfg.Address != ":9090" || cfg.DBMaxConns != 16 {
 		t.Fatalf("cfg=%+v err=%v", cfg, err)
 	}
 	for _, test := range []struct{ name, value string }{
@@ -20,6 +20,7 @@ func TestLoad(t *testing.T) {
 		{"BASE_URL", "/relative"}, {"BASE_URL", "https://example.com/path"},
 		{"BASE_URL", "https://example.com?x=1"}, {"BASE_URL", "https://example.com#fragment"},
 		{"BASE_URL", "https://example.com:99999"},
+		{"DB_MAX_CONNS", "0"}, {"DB_MAX_CONNS", "101"}, {"DB_MAX_CONNS", "many"},
 	} {
 		t.Run(test.name+test.value, func(t *testing.T) {
 			t.Setenv(test.name, test.value)
@@ -27,5 +28,15 @@ func TestLoad(t *testing.T) {
 				t.Fatal("expected invalid configuration")
 			}
 		})
+	}
+}
+
+func TestLoadPoolSize(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("API_KEY", strings.Repeat("a", 32))
+	t.Setenv("DB_MAX_CONNS", "40")
+	cfg, err := Load()
+	if err != nil || cfg.DBMaxConns != 40 {
+		t.Fatalf("cfg=%+v err=%v", cfg, err)
 	}
 }

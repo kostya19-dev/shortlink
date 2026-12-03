@@ -40,7 +40,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return errors.New("invalid DATABASE_URL")
 	}
-	poolConfig.MaxConns = 16
+	poolConfig.MaxConns = cfg.DBMaxConns
 	pool, err := pgxpool.NewWithConfig(startup, poolConfig)
 	if err != nil {
 		return err
