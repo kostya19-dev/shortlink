@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"io"
 	"mime"
 	"net/http"
+	"strconv"
 
 	"github.com/kostya19-dev/shortlink/internal/link"
 )
@@ -62,4 +64,15 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 		a.logger.ErrorContext(r.Context(), "request failed", "error", err, "request_id", r.Context().Value(requestIDKey{}))
 		writeError(w, http.StatusInternalServerError, "internal_error", "internal server error")
 	}
+}
+
+func writeStatsCSV(w http.ResponseWriter, stats link.Stats) {
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+stats.Code+`-stats.csv"`)
+	writer := csv.NewWriter(w)
+	writer.Write([]string{"date", "clicks"})
+	for _, day := range stats.Days {
+		writer.Write([]string{day.Date, strconv.FormatInt(day.Clicks, 10)})
+	}
+	writer.Flush()
 }

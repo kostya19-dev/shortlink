@@ -40,3 +40,21 @@ func TestStatisticsByReferrer(t *testing.T) {
 		t.Fatalf("expected empty list, got %+v", emptyStats.Referrers)
 	}
 }
+
+func TestStatisticsCSV(t *testing.T) {
+	e := setup(t)
+	item := e.create(t)
+	expect(t, e.request("GET", "/"+item.Code, "", ""), 302, nil)
+	path := "/api/v1/links/" + item.Code + "/stats?from=2026-01-01&until=2026-01-03&format=csv"
+	response := e.request("GET", path, e.key, "")
+	expect(t, response, 200, nil)
+	if response.Header().Get("Content-Type") != "text/csv; charset=utf-8" ||
+		response.Header().Get("Content-Disposition") != `attachment; filename="`+item.Code+`-stats.csv"` {
+		t.Fatalf("headers=%v", response.Header())
+	}
+	if body := response.Body.String(); body != "date,clicks\n2026-01-01,0\n2026-01-02,0\n" {
+		t.Fatalf("body=%q", body)
+	}
+	expect(t, e.request("GET", "/api/v1/links/"+item.Code+"/stats?format=xml", e.key, ""), 400, nil)
+	expect(t, e.request("GET", "/api/v1/links/"+item.Code+"/stats?format=csv", "", ""), 401, nil)
+}

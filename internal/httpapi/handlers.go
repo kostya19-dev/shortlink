@@ -69,6 +69,11 @@ func (a *API) redirect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) stats(w http.ResponseWriter, r *http.Request) {
+	format := r.URL.Query().Get("format")
+	if format != "" && format != "json" && format != "csv" {
+		writeError(w, http.StatusBadRequest, "invalid_format", "format must be json or csv")
+		return
+	}
 	until := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1)
 	var err error
 	if raw := r.URL.Query().Get("until"); raw != "" {
@@ -89,6 +94,10 @@ func (a *API) stats(w http.ResponseWriter, r *http.Request) {
 	stats, err := a.service.Stats(r.Context(), r.PathValue("code"), link.Period{From: from, Until: until})
 	if err != nil {
 		a.fail(w, r, err)
+		return
+	}
+	if format == "csv" {
+		writeStatsCSV(w, stats)
 		return
 	}
 	writeJSON(w, http.StatusOK, stats)
