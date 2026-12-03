@@ -41,6 +41,16 @@ type Period struct {
 	Until time.Time
 }
 
+// Click describes a counted redirect.
+type Click struct {
+	Referrer string
+}
+
+type Referrer struct {
+	Host   string `json:"host"`
+	Clicks int64  `json:"clicks"`
+}
+
 type Day struct {
 	Date   string `json:"date"`
 	Clicks int64  `json:"clicks"`
@@ -53,4 +63,7 @@ type Stats struct {
 	TotalClicks  int64  `json:"total_clicks"`
 	PeriodClicks int64  `json:"period_clicks"`
 	Days         []Day  `json:"days"`
+	// Referrers lists the top referring hosts for the period; an empty host
+	// means a direct visit.
+	Referrers []Referrer `json:"referrers"`
 }

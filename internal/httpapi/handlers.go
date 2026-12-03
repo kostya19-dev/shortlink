@@ -56,7 +56,11 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) redirect(w http.ResponseWriter, r *http.Request) {
-	target, err := a.service.Resolve(r.Context(), r.PathValue("code"), r.Method == http.MethodGet)
+	var click *link.Click
+	if r.Method == http.MethodGet {
+		click = &link.Click{Referrer: r.Referer()}
+	}
+	target, err := a.service.Resolve(r.Context(), r.PathValue("code"), click)
 	if err != nil {
 		a.fail(w, r, err)
 		return

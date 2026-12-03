@@ -94,3 +94,17 @@ func TestCreateRejectsExpiredInput(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 }
+
+func TestReferrerHost(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://News.Example.com/article?id=1": "news.example.com",
+		"http://localhost:3000/":                "localhost",
+		"":                                      "",
+		"android-app://com.example":             "",
+		"not a url":                             "",
+	} {
+		if got := referrerHost(raw); got != want {
+			t.Errorf("%q: got %q, want %q", raw, got, want)
+		}
+	}
+}

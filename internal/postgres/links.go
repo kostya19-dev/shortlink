@@ -50,7 +50,7 @@ func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
 	return items, rows.Err()
 }
 
-func (s *Store) Resolve(ctx context.Context, code string, count bool) (string, error) {
+func (s *Store) Resolve(ctx context.Context, code string, click *link.Click) (string, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return "", err
@@ -73,8 +73,8 @@ func (s *Store) Resolve(ctx context.Context, code string, count bool) (string, e
 	if expired {
 		return "", link.ErrExpired
 	}
-	if count {
-		if _, err = tx.Exec(ctx, "INSERT INTO clicks (link_code) VALUES ($1)", code); err != nil {
+	if click != nil {
+		if _, err = tx.Exec(ctx, "INSERT INTO clicks (link_code, referrer) VALUES ($1, $2)", code, click.Referrer); err != nil {
 			return "", err
 		}
 	}

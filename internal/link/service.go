@@ -19,7 +19,7 @@ type Repository interface {
 	Get(context.Context, string) (Link, error)
 	Delete(context.Context, string) error
 	List(context.Context, Page) ([]Link, error)
-	Resolve(context.Context, string, bool) (string, error)
+	Resolve(context.Context, string, *Click) (string, error)
 	Stats(context.Context, string, Period) (Stats, error)
 }
 
@@ -114,11 +114,29 @@ func (s *Service) List(ctx context.Context, page Page) ([]Link, error) {
 	return items, nil
 }
 
-func (s *Service) Resolve(ctx context.Context, code string, count bool) (string, error) {
+// Resolve returns the target URL. A non-nil click is recorded in statistics.
+func (s *Service) Resolve(ctx context.Context, code string, click *Click) (string, error) {
 	if !validCode(code) {
 		return "", ErrNotFound
 	}
-	return s.repo.Resolve(ctx, code, count)
+	if click != nil {
+		click = &Click{Referrer: referrerHost(click.Referrer)}
+	}
+	return s.repo.Resolve(ctx, code, click)
+}
+
+// referrerHost keeps only the host of the Referer header: full URLs may carry
+// personal data in paths and query strings.
+func referrerHost(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return ""
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if len(host) > 253 {
+		return ""
+	}
+	return host
 }
 
 func (s *Service) Stats(ctx context.Context, code string, period Period) (Stats, error) {
@@ -144,6 +162,9 @@ func (s *Service) Stats(ctx context.Context, code string, period Period) (Stats,
 		date := day.Format(time.DateOnly)
 		stats.Days = append(stats.Days, Day{Date: date, Clicks: counts[date]})
 		stats.PeriodClicks += counts[date]
+	}
+	if stats.Referrers == nil {
+		stats.Referrers = []Referrer{}
 	}
 	return stats, nil
 }

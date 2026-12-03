@@ -43,6 +43,24 @@ func (s *Store) Stats(ctx context.Context, code string, period link.Period) (lin
 	if err := rows.Err(); err != nil {
 		return link.Stats{}, err
 	}
+	rows, err = tx.Query(ctx, `
+        SELECT referrer, count(*)
+        FROM clicks WHERE link_code = $1 AND occurred_at >= $2 AND occurred_at < $3
+        GROUP BY referrer ORDER BY count(*) DESC, referrer LIMIT 10`, code, period.From, period.Until)
+	if err != nil {
+		return link.Stats{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var referrer link.Referrer
+		if err := rows.Scan(&referrer.Host, &referrer.Clicks); err != nil {
+			return link.Stats{}, err
+		}
+		stats.Referrers = append(stats.Referrers, referrer)
+	}
+	if err := rows.Err(); err != nil {
+		return link.Stats{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return link.Stats{}, err
 	}
