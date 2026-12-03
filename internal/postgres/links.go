@@ -10,6 +10,8 @@ import (
 	"github.com/kostya19-dev/shortlink/internal/link"
 )
 
+const clickCount = "(SELECT count(*) FROM clicks WHERE link_code = links.code)"
+
 func (s *Store) Create(ctx context.Context, code string, input link.Input) (link.Link, error) {
 	var item link.Link
 	err := s.pool.QueryRow(ctx, `
@@ -30,7 +32,7 @@ func (s *Store) Create(ctx context.Context, code string, input link.Input) (link
 
 func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
 	rows, err := s.pool.Query(ctx, `
-        SELECT code, url, created_at, expires_at, enabled FROM links
+        SELECT code, url, created_at, expires_at, enabled, `+clickCount+` FROM links
         WHERE $3::boolean IS NULL OR enabled = $3
         ORDER BY created_at DESC, code DESC LIMIT $1 OFFSET $2`, page.Limit, page.Offset, page.Enabled)
 	if err != nil {
@@ -40,7 +42,7 @@ func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
 	items := make([]link.Link, 0, page.Limit)
 	for rows.Next() {
 		var item link.Link
-		if err := rows.Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled); err != nil {
+		if err := rows.Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled, &item.Clicks); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -85,8 +87,8 @@ func (s *Store) Resolve(ctx context.Context, code string, count bool) (string, e
 func (s *Store) SetEnabled(ctx context.Context, code string, enabled bool) (link.Link, error) {
 	var item link.Link
 	err := s.pool.QueryRow(ctx, `UPDATE links SET enabled=$2 WHERE code=$1
- RETURNING code,url,created_at,expires_at,enabled`, code, enabled).
-		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled)
+ RETURNING code,url,created_at,expires_at,enabled,`+clickCount, code, enabled).
+		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled, &item.Clicks)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return link.Link{}, link.ErrNotFound
 	}
@@ -95,8 +97,8 @@ func (s *Store) SetEnabled(ctx context.Context, code string, enabled bool) (link
 
 func (s *Store) Get(ctx context.Context, code string) (link.Link, error) {
 	var item link.Link
-	err := s.pool.QueryRow(ctx, "SELECT code, url, created_at, expires_at, enabled FROM links WHERE code = $1", code).
-		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled)
+	err := s.pool.QueryRow(ctx, "SELECT code, url, created_at, expires_at, enabled, "+clickCount+" FROM links WHERE code = $1", code).
+		Scan(&item.Code, &item.URL, &item.CreatedAt, &item.ExpiresAt, &item.Enabled, &item.Clicks)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return link.Link{}, link.ErrNotFound
 	}

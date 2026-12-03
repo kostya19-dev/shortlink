@@ -18,6 +18,7 @@ type Link struct {
 	Enabled   bool       `json:"enabled"`
 	Code      string     `json:"code"`
 	URL       string     `json:"url"`
+	Clicks    int64      `json:"clicks"`
 	ShortURL  string     `json:"short_url"`
 	CreatedAt time.Time  `json:"created_at"`
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`

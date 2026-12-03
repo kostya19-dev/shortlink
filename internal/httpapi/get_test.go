@@ -63,3 +63,27 @@ func TestListFilterByEnabled(t *testing.T) {
 	}
 	expect(t, e.request("GET", "/api/v1/links?enabled=maybe", e.key, ""), 400, nil)
 }
+
+func TestLinksReportClickCount(t *testing.T) {
+	e := setup(t)
+	item := e.create(t)
+	if item.Clicks != 0 {
+		t.Fatalf("new link has clicks: %+v", item)
+	}
+	for range 3 {
+		expect(t, e.request("GET", "/"+item.Code, "", ""), 302, nil)
+	}
+	expect(t, e.request("HEAD", "/"+item.Code, "", ""), 302, nil)
+	path := "/api/v1/links/" + item.Code
+	var got link.Link
+	expect(t, e.request("GET", path, e.key, ""), 200, &got)
+	var listed struct {
+		Items []link.Link `json:"items"`
+	}
+	expect(t, e.request("GET", "/api/v1/links", e.key, ""), 200, &listed)
+	var updated link.Link
+	expect(t, e.request("PATCH", path, e.key, `{"enabled":false}`), 200, &updated)
+	if got.Clicks != 3 || len(listed.Items) != 1 || listed.Items[0].Clicks != 3 || updated.Clicks != 3 {
+		t.Fatalf("get=%d list=%+v patch=%d", got.Clicks, listed.Items, updated.Clicks)
+	}
+}
