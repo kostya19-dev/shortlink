@@ -44,19 +44,21 @@ func (a *API) middleware(next http.Handler) http.Handler {
 		started := time.Now()
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
-		r = r.WithContext(ctx)
+		id := requestID(r)
+		r = r.WithContext(context.WithValue(ctx, requestIDKey{}, id))
 		writer := &responseWriter{ResponseWriter: w}
+		writer.Header().Set("X-Request-ID", id)
 		writer.Header().Set("Cache-Control", "no-store")
 		writer.Header().Set("X-Content-Type-Options", "nosniff")
 		defer func() {
 			if value := recover(); value != nil {
-				a.logger.Error("handler panic", "error", value)
+				a.logger.Error("handler panic", "error", value, "request_id", id)
 				if writer.status == 0 {
 					writeError(writer, http.StatusInternalServerError, "internal_error", "internal server error")
 				}
 			}
 			a.logger.Info("request", "method", r.Method, "path", r.URL.Path,
-				"status", writer.status, "duration", time.Since(started))
+				"status", writer.status, "duration", time.Since(started), "request_id", id)
 		}()
 		next.ServeHTTP(writer, r)
 	})

@@ -59,7 +59,7 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, link.ErrCodeGeneration), errors.Is(err, context.DeadlineExceeded):
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "try again later")
 	default:
-		a.logger.ErrorContext(r.Context(), "request failed", "error", err)
+		a.logger.ErrorContext(r.Context(), "request failed", "error", err, "request_id", r.Context().Value(requestIDKey{}))
 		writeError(w, http.StatusInternalServerError, "internal_error", "internal server error")
 	}
 }

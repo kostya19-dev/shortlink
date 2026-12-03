@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"net/http/httptest"
 	"testing"
 
 	"github.com/kostya19-dev/shortlink/internal/link"
@@ -85,5 +86,20 @@ func TestLinksReportClickCount(t *testing.T) {
 	expect(t, e.request("PATCH", path, e.key, `{"enabled":false}`), 200, &updated)
 	if got.Clicks != 3 || len(listed.Items) != 1 || listed.Items[0].Clicks != 3 || updated.Clicks != 3 {
 		t.Fatalf("get=%d list=%+v patch=%d", got.Clicks, listed.Items, updated.Clicks)
+	}
+}
+
+func TestRequestIDHeader(t *testing.T) {
+	e := setup(t)
+	generated := e.request("GET", "/healthz", "", "")
+	if len(generated.Header().Get("X-Request-ID")) != 32 {
+		t.Fatalf("generated id=%q", generated.Header().Get("X-Request-ID"))
+	}
+	request := httptest.NewRequest("GET", "/healthz", nil)
+	request.Header.Set("X-Request-ID", "proxy-trace-7")
+	response := httptest.NewRecorder()
+	e.handler.ServeHTTP(response, request)
+	if response.Header().Get("X-Request-ID") != "proxy-trace-7" {
+		t.Fatalf("id=%q", response.Header().Get("X-Request-ID"))
 	}
 }
