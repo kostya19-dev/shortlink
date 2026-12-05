@@ -12,13 +12,12 @@ import (
 )
 
 type Config struct {
-	Address       string
-	DatabaseURL   string
-	APIKey        string
-	BaseURL       string
-	MigrationsDir string
-	DBMaxConns    int32
-	// ExpiredRetention enables removal of links expired longer ago; zero disables it.
+	Address          string
+	DatabaseURL      string
+	APIKey           string
+	BaseURL          string
+	MigrationsDir    string
+	DBMaxConns       int32
 	ExpiredRetention time.Duration
 }
 

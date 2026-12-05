@@ -115,7 +115,6 @@ func (s *Service) List(ctx context.Context, page Page) ([]Link, error) {
 	return items, nil
 }
 
-// Resolve returns the target URL. A non-nil click is recorded in statistics.
 func (s *Service) Resolve(ctx context.Context, code string, click *Click) (string, error) {
 	if !validCode(code) {
 		return "", ErrNotFound
@@ -126,8 +125,6 @@ func (s *Service) Resolve(ctx context.Context, code string, click *Click) (strin
 	return s.repo.Resolve(ctx, code, click)
 }
 
-// referrerHost keeps only the host of the Referer header: full URLs may carry
-// personal data in paths and query strings.
 func referrerHost(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
@@ -194,7 +191,6 @@ func (s *Service) Get(ctx context.Context, code string) (Link, error) {
 	return item, nil
 }
 
-// Delete removes the link together with its click history.
 func (s *Service) Delete(ctx context.Context, code string) error {
 	if !validCode(code) {
 		return ErrNotFound
@@ -202,8 +198,6 @@ func (s *Service) Delete(ctx context.Context, code string) error {
 	return s.repo.Delete(ctx, code)
 }
 
-// PurgeExpired removes links that expired more than retention ago. Until then
-// expired links keep answering 410 and their statistics stay available.
 func (s *Service) PurgeExpired(ctx context.Context, retention time.Duration) (int64, error) {
 	return s.repo.DeleteExpired(ctx, time.Now().Add(-retention))
 }

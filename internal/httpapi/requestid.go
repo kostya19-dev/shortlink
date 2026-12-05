@@ -6,8 +6,6 @@ import (
 	"net/http"
 )
 
-// requestID reuses a well-formed X-Request-ID from a proxy so that log
-// records can be matched across services; otherwise it creates a new one.
 type requestIDKey struct{}
 
 func requestID(r *http.Request) string {

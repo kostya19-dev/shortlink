@@ -30,9 +30,8 @@ type Input struct {
 }
 
 type Page struct {
-	Limit  int
-	Offset int
-	// Enabled limits the list to enabled or disabled links when set.
+	Limit   int
+	Offset  int
 	Enabled *bool
 }
 
@@ -41,7 +40,6 @@ type Period struct {
 	Until time.Time
 }
 
-// Click describes a counted redirect.
 type Click struct {
 	Referrer string
 }
@@ -57,13 +55,11 @@ type Day struct {
 }
 
 type Stats struct {
-	Code         string `json:"code"`
-	From         string `json:"from"`
-	Until        string `json:"until"`
-	TotalClicks  int64  `json:"total_clicks"`
-	PeriodClicks int64  `json:"period_clicks"`
-	Days         []Day  `json:"days"`
-	// Referrers lists the top referring hosts for the period; an empty host
-	// means a direct visit.
-	Referrers []Referrer `json:"referrers"`
+	Code         string     `json:"code"`
+	From         string     `json:"from"`
+	Until        string     `json:"until"`
+	TotalClicks  int64      `json:"total_clicks"`
+	PeriodClicks int64      `json:"period_clicks"`
+	Days         []Day      `json:"days"`
+	Referrers    []Referrer `json:"referrers"`
 }
