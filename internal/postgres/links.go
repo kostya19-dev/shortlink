@@ -52,16 +52,21 @@ func (s *Store) List(ctx context.Context, page link.Page) ([]link.Link, error) {
 }
 
 func (s *Store) Resolve(ctx context.Context, code string, click *link.Click) (string, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return "", err
+	var referrer string
+	if click != nil {
+		referrer = click.Referrer
 	}
-	defer tx.Rollback(context.Background())
 	var target string
 	var expired, enabled bool
-	err = tx.QueryRow(ctx, `
-        SELECT url, expires_at IS NOT NULL AND expires_at <= clock_timestamp(), enabled
-        FROM links WHERE code = $1 FOR SHARE`, code).Scan(&target, &expired, &enabled)
+	err := s.pool.QueryRow(ctx, `
+        WITH target AS (
+            SELECT url, expires_at IS NOT NULL AND expires_at <= clock_timestamp() AS expired, enabled
+            FROM links WHERE code = $1 FOR SHARE
+        ), click AS (
+            INSERT INTO clicks (link_code, referrer)
+            SELECT $1, $2 FROM target WHERE $3::boolean AND enabled AND NOT expired
+        )
+        SELECT url, expired, enabled FROM target`, code, referrer, click != nil).Scan(&target, &expired, &enabled)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", link.ErrNotFound
 	}
@@ -73,14 +78,6 @@ func (s *Store) Resolve(ctx context.Context, code string, click *link.Click) (st
 	}
 	if expired {
 		return "", link.ErrExpired
-	}
-	if click != nil {
-		if _, err = tx.Exec(ctx, "INSERT INTO clicks (link_code, referrer) VALUES ($1, $2)", code, click.Referrer); err != nil {
-			return "", err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", err
 	}
 	return target, nil
 }
